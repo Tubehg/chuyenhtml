@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Biểu mẫu nhật ký thiết bị</title>
+<style id="pageStyle">@page { size: A4 landscape; margin: 0; }</style>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e6ebf1; font-family: 'Segoe UI', Arial, sans-serif; color: #222; }
+
+  /* ===== THANH ĐIỀU KHIỂN (không in) ===== */
+  .app-bar { position: sticky; top: 0; z-index: 20; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 3px; padding: 8px 12px 0; background: #0d47a1; }
+  .tab { border: 0; padding: 9px 15px; border-radius: 7px 7px 0 0; background: #1565c0; color: #d6e6ff;
+         font-weight: 600; cursor: pointer; font-size: 13.5px; }
+  .tab.on { background: #fff; color: #0d47a1; }
+  .ctrl { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; padding: 10px 12px; }
+  .ctrl .g { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #555; font-weight: 600; }
+  .ctrl select, .ctrl input[type=number] { padding: 6px 8px; border: 1px solid #b6c8dc; border-radius: 6px; font-size: 13.5px; background: #fff; }
+  .ctrl select.dev { min-width: 260px; max-width: 420px; }
+  .btn { border: 0; border-radius: 6px; padding: 8px 14px; font-weight: 600; cursor: pointer; font-size: 13.5px;
+         color: #fff; background: #1976d2; white-space: nowrap; }
+  .btn.o { background: #ef6c00; } .btn.gr { background: #2e7d32; }
+  .btn.l { background: #fff; color: #0d47a1; border: 1px solid #b6c8dc; }
+  .seg { display: flex; border: 1px solid #b6c8dc; border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; background: #fff; padding: 7px 12px; cursor: pointer; font-size: 13px; color: #0d47a1; }
+  .seg button.on { background: #1976d2; color: #fff; }
+  .status { font-size: 12.5px; color: #2e7d32; margin-left: auto; align-self: center; }
+  .status.err { color: #c62828; font-weight: 600; }
+  .hide { display: none !important; }
+  .msg { background: #fff; padding: 24px 30px; border-radius: 8px; box-shadow: 0 1px 6px rgba(0,0,0,.1); max-width: 760px; line-height: 1.6; }
+
+  /* ===== TRANG GIẤY ===== */
+  #paper { padding: 18px 8px 40px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+  .sheet { background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.2); font-family: 'Times New Roman', Times, serif;
+           color: #000; display: flex; flex-direction: column; overflow: hidden; position: relative; flex: none; }
+  .sheet.land { width: 297mm; height: 209.5mm; padding: 7mm 9mm 6mm; }
+  .sheet.port { width: 210mm; height: 296.5mm; padding: 9mm 10mm 7mm; }
+  [contenteditable] { outline: none; }
+  [contenteditable]:hover { background: #fff8d6; }
+
+  /* ===== NHẬT KÝ SỬ DỤNG (A4 ngang) ===== */
+  .nk-head { text-align: center; font-size: 14.5px; line-height: 1.3; }
+  .nk-title { font-weight: bold; font-size: 15.5px; margin-top: 6px; }
+  .nk-title i { margin-left: 22px; }
+  .nk-info { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 18px; margin: 12px 4mm 9px; font-size: 14px; text-align: center; }
+  .nk-info i { display: block; margin-bottom: 4px; }
+  .nk-info b { display: block; font-weight: normal; border-bottom: 1px dotted #000; min-height: 19px; padding: 0 4px;
+               white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  table.nk { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
+  table.nk td, table.nk th { border: 1px solid #000; padding: 1px 1px; text-align: center; vertical-align: middle; }
+  table.nk th { font-weight: bold; font-size: 12.5px; }
+  th.diag { position: relative; height: 34px;
+            background: linear-gradient(to top right, transparent calc(50% - .6px), #000 50%, transparent calc(50% + .6px)); }
+  th.diag .a { position: absolute; right: 30px; top: 2px; }
+  th.diag .b { position: absolute; left: 5px; bottom: 1px; }
+  table.nk td.task { text-align: left; padding: 2px 5px; line-height: 1.2; }
+  table.nk tr.task-row td { height: 29px; }
+  table.nk tr.sec td { background: #e2efd9; font-weight: bold; text-align: left; padding: 1px 5px; }
+  table.nk td.off { background: #cfcfcf; }
+  table.nk td.tick { font-size: 14px; font-family: 'Segoe UI Symbol', 'DejaVu Sans', sans-serif; }
+  table.nk td.note { text-align: left; vertical-align: top; padding: 4px 6px; height: 70px; font-size: 12.5px; line-height: 1.35; }
+  table.nk td.note .lbl { font-size: 14px; display: block; margin-bottom: 2px; }
+  table.nk tr.user td { height: 44px; font-size: 10.5px; }
+  table.nk tr.user td.task { font-size: 14px; }
+  table.nk tr.foot td { text-align: left; padding: 6px 7px; font-weight: bold; font-size: 14.5px; height: 40px; }
+  .appr-select { font: inherit; font-weight: bold; border: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
+  .sig-wrap { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
+  .sig { display: inline-block; width: 150px; height: 34px; vertical-align: middle; position: relative; }
+  .sig img { max-width: 100%; max-height: 100%; mix-blend-mode: multiply; position: absolute; left: 0; top: 50%; transform: translateY(-50%); }
+  .ngay-pd { font-weight: normal; min-width: 110px; display: inline-block; }
+  .nk-legend { font-size: 13.5px; margin: 6px 0 0 14mm; }
+  .doc-foot { display: flex; justify-content: space-between; font-weight: bold; font-size: 13px; margin: auto 6mm 0;
+              padding-top: 3px; border-top: 1px solid #000; }
+  .sheet.compact table.nk tr.task-row td { height: 20px; }
+  .sheet.compact table.nk { font-size: 12px; }
+  .sheet.compact .nk-info { margin: 6px 4mm 5px; }
+
+  /* ===== NHIỆT ĐỘ (A4 dọc) ===== */
+  .nd-hosp { text-align: center; display: inline-block; font-size: 13.5px; line-height: 1.3; }
+  .nd-title { text-align: center; font-weight: bold; font-size: 17px; margin-top: 8px; }
+  .nd-year { text-align: center; font-style: italic; font-size: 14px; margin-bottom: 6px; }
+  .nd-info { display: flex; justify-content: space-between; gap: 16px; font-size: 13.5px; margin: 4px 0 6px; line-height: 1.5; }
+  .nd-info em { color: #000; }
+  .nd-info b { font-weight: bold; }
+  table.nd { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12.5px; }
+  table.nd td, table.nd th { border: 1px solid #000; padding: 0 2px; text-align: center; height: 22.5px; }
+  table.nd th { font-weight: bold; font-size: 12px; line-height: 1.15; padding: 2px; }
+  table.nd td.out { color: #c00; font-weight: bold; }
+  table.nd td.who { font-size: 11px; }
+  .reviewer-select { width: 100%; border: 0; font: inherit; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
+  .nd-note { font-size: 12.5px; margin-top: 5px; line-height: 1.4; }
+  .sheet.compact table.nd td { height: 17px; }
+
+  /* Biểu đồ phòng */
+  .chart-wrap { position: relative; }
+  table.chart { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  table.chart th, table.chart td { border: 1px solid #000; padding: 0; font-size: 11px; height: var(--rh, 20px); text-align: center; }
+  table.chart th:first-child { width: 10%; }
+  table.chart th.lbl { font-size: 10.5px; line-height: 1.1; padding: 1px 2px; }
+  table.chart .off { background: #e3e3e3; }
+  table.chart tr.who td { font-size: 9.5px; height: 24px; }
+  .ch-top { position: relative; min-height: 38px; }
+  .ch-top .nd-hosp { position: absolute; left: 0; top: 0; }
+  .ch-top .nd-title { margin-top: 6px; }
+  table.chart tr.divider th, table.chart tr.divider td { border-top: 2.5px solid #000; }
+  .chart-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .ch-head { display: flex; justify-content: space-between; align-items: flex-end; font-weight: bold; font-size: 13.5px; margin: 10px 0 6px; gap: 10px; flex-wrap: wrap; }
+  .ch-head span.ln { display: inline-block; border-bottom: 1px solid #000; min-width: 60px; text-align: center; font-weight: normal; padding: 0 4px; }
+
+  @media print {
+    body { background: #fff; }
+    .app-bar, .noprint { display: none !important; }
+    #paper { padding: 0; gap: 0; display: block; }
+    .sheet { box-shadow: none; margin: 0; break-after: page; page-break-after: always; }
+    .sheet:last-child { break-after: auto; page-break-after: auto; }
+    [contenteditable]:hover { background: transparent; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-bar">
+  <div class="tabs" id="tabs"></div>
+  <div class="ctrl">
+    <div class="g" id="gGroup">Nhóm thiết bị<select id="selGroup"></select></div>
+    <div class="g">Thiết bị<select id="selDev" class="dev"></select></div>
+    <div class="g" id="gView">Dạng in<div class="seg" id="segView"><button data-v="table">📋 Bảng (A4 dọc)</button><button data-v="chart">📈 Biểu đồ (A4 ngang)</button></div></div>
+    <div class="g" id="gMonth">Tháng<select id="selMonth"></select></div>
+    <div class="g">Năm<select id="selYear"></select></div>
+    <div class="g" id="gSession">Buổi<div class="seg" id="segSession"><button data-s="Sáng" class="on">Sáng</button><button data-s="Chiều">Chiều</button></div></div>
+    <div class="g" id="gAppr">Người phê duyệt<select id="selAppr"></select></div>
+    <div class="g" id="gSig">Chữ ký phê duyệt
+      <div style="display:flex;gap:6px"><button class="btn l" id="btnSig">🖊 Chèn ảnh</button><button class="btn l" id="btnSigDel" title="Xóa chữ ký">✕</button></div>
+      <input type="file" id="fileSig" accept="image/*" hidden>
+    </div>
+    <button class="btn" id="btnPrint">🖨 In trang</button>
+    <button class="btn o" id="btnPrintAll">📄 In hàng loạt</button>
+    <button class="btn gr" id="btnReload">⟳ Làm mới dữ liệu</button>
+    <span class="status" id="status"></span>
+  </div>
+</div>
+
+<div id="paper"></div>
+
+<script>
+/* =====================================================================
+ *  CẤU HÌNH
+ * ===================================================================== */
+// Dán đường link Web App (Deploy > Web app) của script WebApp_JSON.gs vào đây
+const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzOVg0YtUzUwNWLHHW8yAF1LKWws5koHFLUQqAYgZKv2qvWz65ag4lBzcAqfBVbeqEs1w/exec';
+const API = new URLSearchParams(location.search).get('api') || WEB_APP_URL;
+
+const HOSPITAL = 'BỆNH VIỆN ĐA KHOA HÀ GIANG TỈNH TUYÊN QUANG';
+const HOSPITAL_SHORT = 'BỆNH VIỆN ĐA KHOA HÀ GIANG';
+const DEPT = 'KHOA VI SINH – SINH HỌC PHÂN TỬ';
+const DEPT_SHORT = 'KHOA VI SINH - SHPT';
+const REVIEWERS = ['Nguyễn Thị Hoài Linh', 'Phạm Thùy Linh', 'Phạm Thị Luyến', 'Lý Hoàng Việt'];
+const NOTE_SKIP = /^auto-added/i;           // ghi chú tự sinh, không in
+
+const TABS = {
+  nksd:      { label: '📘 Nhật ký sử dụng', kind: 'nk' },
+  phong:     { label: '🚪 Phòng', kind: 'nd', nhom: 'Phòng', title: 'THEO DÕI NHIỆT ĐỘ - ĐỘ ẨM PHÒNG XÉT NGHIỆM',
+               starts: [1, 5, 9], n: 4, session: true, code: ['Mã: VS-QTQL.14-BM02', 'Ngày ban hành: 15/04/2026', 'Phiên bản: 3.0'] },
+  bieudo:    { label: '📈 Biểu đồ phòng', kind: 'chart', nhom: 'Phòng', session: true,
+               code: ['Mã: VS-QTQL.14-BM03', 'Ngày ban hành: 15/04/2026', 'Phiên bản: 3.0'] },
+  tu_lanh:   { label: '❄ Tủ lạnh', kind: 'nd', chartable: true, nhom: 'Tủ lạnh', title: 'THEO DÕI NHIỆT ĐỘ TỦ LẠNH',
+               starts: [1, 3, 5, 7, 9, 11], n: 2, code: ['Mã: VS-QTQL.14-BM04', 'Ngày ban hành: 15/04/2026', 'Phiên bản: 3.0'] },
+  tu_am:     { label: '🌡 Tủ ấm', kind: 'nd', chartable: true, nhom: 'Tủ ấm', title: 'THEO DÕI NHIỆT ĐỘ TỦ ẤM',
+               starts: [1, 3, 5, 7, 9, 11], n: 2, code: ['Mã: VS-QTQL.14-BM04', 'Ngày ban hành: 15/04/2026', 'Phiên bản: 3.0'] },
+  tu_mat:    { label: '🧊 Tủ mát', kind: 'nd', chartable: true, nhom: 'Tủ mát', title: 'THEO DÕI NHIỆT ĐỘ TỦ MÁT',
+               starts: [1, 4, 7, 10], n: 3, code: ['Mã: VS-QTQL.14-BM03', 'Ngày ban hành: 15/04/2026', 'Phiên bản: 3.0'] },
+  tu_am_sau: { label: '🧪 Tủ âm sâu', kind: 'nd', chartable: true, nhom: 'Tủ âm sâu', title: 'THEO DÕI NHIỆT ĐỘ TỦ ÂM SÂU',
+               starts: [1, 4, 7, 10], n: 3, code: ['Mã: VS-QTQL.14-BM03', 'Ngày ban hành: 15/04/2026', 'Phiên bản: 3.0'] }
+};
+
+/* =====================================================================
+ *  TRẠNG THÁI
+ * ===================================================================== */
+const now = new Date();
+const S = {
+  tab: 'nksd', tb: [], bm: [], nkYear: {}, idx: {}, loadedOnce: false,
+  year: now.getFullYear(), month: now.getMonth() + 1, dev: {}, startMonth: {}, session: 'Sáng',
+  appr: REVIEWERS[0], ngayPD: '', sig: '', group: '', view: {}
+};
+try { S.sig = localStorage.getItem('nksd-sig') || ''; S.appr = localStorage.getItem('nksd-appr') || S.appr; } catch (e) {}
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/\s+/g, ' ').trim();
+const pad = n => String(n).padStart(2, '0');
+const num = v => { if (v === '' || v == null) return null; const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; };
+const shortName = s => { s = String(s || '').trim(); return s ? s.split(/\s+/).pop() : ''; };
+const daysIn = (y, m) => new Date(y, m, 0).getDate();
+const splitCodes = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
+const isYes = v => ['có', 'co', 'true', 'yes', 'y', '1'].includes(String(v).trim().toLowerCase());
+const stripRange = s => String(s || '').replace(/^\s*Dải đo:\s*/i, '').replace(/\s+/g, ' ').trim();
+
+function rangeOf(tb, n) {
+  const a = num(tb['min_' + n]), b = num(tb['max_' + n]);
+  if (a === null || b === null || (a === 0 && b === 0)) return null;
+  return { min: Math.min(a, b), max: Math.max(a, b) };
+}
+
+/* =====================================================================
+ *  TẢI DỮ LIỆU
+ * ===================================================================== */
+function setStatus(t, err) { const el = $('status'); el.textContent = t; el.className = 'status' + (err ? ' err' : ''); }
+
+async function loadYear(y, force) {
+  if (!force && S.nkYear[y]) return;
+  if (!API || API.indexOf('PASTE_') === 0) throw new Error('Chưa cấu hình đường link Web App (WEB_APP_URL).');
+  setStatus('⏳ Đang tải dữ liệu năm ' + y + '...');
+  const url = API + (API.indexOf('?') > -1 ? '&' : '?') + 'type=' + (S.loadedOnce && !force ? 'nk' : 'all') + '&nam=' + y;
+  const res = await fetch(url);
+  const js = await res.json();
+  if (!js.ok) throw new Error(js.error || 'Web App trả lỗi');
+  if (js.tb) S.tb = js.tb;
+  if (js.bm) S.bm = js.bm;
+  S.loadedOnce = true;
+  Object.keys(_taskCache).forEach(k => delete _taskCache[k]);
+  S.nkYear[y] = js.nk || [];
+  const idx = {};
+  S.nkYear[y].forEach(r => { const k = r.id_thiet_bi + '|' + r.ngay; (idx[k] = idx[k] || []).push(r); });
+  S.idx[y] = idx;
+  setStatus('✓ Đã tải ' + S.nkYear[y].length + ' bản ghi năm ' + y + ' lúc ' + new Date().toLocaleTimeString('vi-VN'));
+}
+
+function rowsOf(id, y, m, d) { return (S.idx[y] || {})[id + '|' + y + '-' + pad(m) + '-' + pad(d)] || []; }
+
+/* =====================================================================
+ *  DANH SÁCH THIẾT BỊ / MẪU CÔNG VIỆC
+ * ===================================================================== */
+/* Chọn bộ công việc cho thiết bị:
+   1) Ưu tiên: DANH_MUC_TB.nhom_thiet_bi_bieu_mau  ==  BIEU_MAU_NKSD."Nhóm biểu mẫu"
+   2) Dự phòng (thiết bị chưa điền cột BA): lọc theo "Nhóm thiết bị" rồi chọn bộ khớp mã công việc nhiều nhất */
+const _taskCache = {};
+function deviceCodes(tb) {
+  const codes = new Set();
+  ['bao_duong_ngay', 'bao_duong_tuan', 'bao_duong_thang', 'bao_duong_dinh_ky'].forEach(f => splitCodes(tb[f]).forEach(c => codes.add(c)));
+  Object.values(S.nkYear).forEach(arr => arr.forEach(r => {
+    if (r.id_thiet_bi === tb.id) splitCodes(r.noi_dung_hieu_chuan_sua_chua).forEach(c => codes.add(c));
+  }));
+  return codes;
+}
+/* So khớp thiết bị ↔ BIEU_MAU_NKSD (thử lần lượt, gặp kết quả đầu tiên thì dừng):
+   1) DANH_MUC_TB.nhom_thiet_bi_bieu_mau (cột BA)  =  "Nhóm biểu mẫu"
+   2) DANH_MUC_TB.nhom_thiet_bi_bieu_mau (cột BA)  =  "Nhóm thiết bị"
+   3) DANH_MUC_TB.nhom_trang_thiet_bi   (cột E)   =  "Nhóm thiết bị"
+   4) DANH_MUC_TB.nhom_trang_thiet_bi   (cột E)   =  "Nhóm biểu mẫu"
+   So sánh không phân biệt hoa/thường, dấu và tiền tố "Nhật ký sử dụng". */
+const formNorm = s => norm(s).replace(/^nhat ky su dung\s*/, '');
+const bmForm = b => formNorm(b.nhom_bieu_mau);
+const bmGroups = b => String(b.nhom_thiet_bi || '').split(/[,;]/).map(formNorm).filter(Boolean);
+function tasksFor(tb) {
+  if (_taskCache[tb.id]) return _taskCache[tb.id];
+  const ba = formNorm(tb.nhom_thiet_bi_bieu_mau), e = formNorm(tb.nhom_trang_thiet_bi);
+  let rows = [];
+  if (ba) rows = S.bm.filter(b => bmForm(b) === ba);
+  if (!rows.length && ba) rows = S.bm.filter(b => bmGroups(b).includes(ba));
+  if (!rows.length && e) rows = S.bm.filter(b => bmGroups(b).includes(e));
+  if (!rows.length && e) rows = S.bm.filter(b => bmForm(b) === e);
+  // Nếu vẫn còn nhiều bộ biểu mẫu khác nhau -> chọn bộ khớp mã công việc nhiều nhất
+  const sets = new Map();
+  rows.forEach(b => { const k = bmForm(b); if (!sets.has(k)) sets.set(k, []); sets.get(k).push(b); });
+  let chosen = rows;
+  if (sets.size > 1) {
+    const codes = deviceCodes(tb); let best = -1;
+    sets.forEach(list => { const sc = list.filter(b => codes.has(String(b.stt).trim())).length; if (sc > best) { best = sc; chosen = list; } });
+  }
+  const seen = new Set();
+  chosen = chosen.filter(b => { const k = String(b.stt).trim(); if (seen.has(k)) return false; seen.add(k); return true; })
+                 .sort((a, b) => (num(a.stt) ?? 1e9) - (num(b.stt) ?? 1e9));
+  return (_taskCache[tb.id] = chosen);
+}
+
+/** Bảng chẩn đoán khi tab Nhật ký không ra thiết bị */
+function diagNK() {
+  const uniq = arr => [...new Set(arr.map(x => String(x || '').trim()).filter(Boolean))];
+  const ba = uniq(S.tb.map(t => t.nhom_thiet_bi_bieu_mau)), e = uniq(S.tb.map(t => t.nhom_trang_thiet_bi));
+  const f = uniq(S.bm.map(b => b.nhom_bieu_mau)), g = uniq(S.bm.map(b => b.nhom_thiet_bi));
+  const list = a => a.length ? a.slice(0, 40).map(x => `<code>${esc(x)}</code>`).join(', ') + (a.length > 40 ? ' …' : '') : '<i style="color:#c62828">(trống)</i>';
+  const hints = [];
+  if (!S.bm.length) hints.push('Web App không trả về dòng nào của <b>BIEU_MAU_NKSD</b>: kiểm tra tên sheet và dòng tiêu đề (STT; Tên công việc; Loại bảo dưỡng; Phân loại nhóm; Nhóm thiết bị; Nhóm biểu mẫu; Mã biểu mẫu).');
+  if (S.tb.length && !ba.length) hints.push('Không thấy cột <b>nhom_thiet_bi_bieu_mau</b> trong dữ liệu: Web App có thể chưa được <b>Deploy lại (New version)</b>, hoặc tiêu đề cột BA chưa đúng tên.');
+  if (S.group) hints.push('Đang lọc nhóm <b>' + esc(S.group) + '</b> — thử chọn “Tất cả”.');
+  return `<div class="msg" style="max-width:1000px"><b>Không có thiết bị nào khớp với biểu mẫu.</b>
+    ${hints.length ? '<ul>' + hints.map(h => '<li>' + h + '</li>').join('') + '</ul>' : ''}
+    <p>Đã tải: <b>${S.tb.length}</b> thiết bị (DANH_MUC_TB), <b>${S.bm.length}</b> dòng công việc (BIEU_MAU_NKSD).</p>
+    <p><b>DANH_MUC_TB – nhom_thiet_bi_bieu_mau (cột BA):</b><br>${list(ba)}</p>
+    <p><b>DANH_MUC_TB – nhom_trang_thiet_bi (cột E):</b><br>${list(e)}</p>
+    <p><b>BIEU_MAU_NKSD – Nhóm biểu mẫu:</b><br>${list(f)}</p>
+    <p><b>BIEU_MAU_NKSD – Nhóm thiết bị:</b><br>${list(g)}</p></div>`;
+}
+
+/** Kiểu biểu mẫu thực tế của tab: nk | nd (bảng) | chart (biểu đồ) */
+function kindOf(tabKey) {
+  const t = TABS[tabKey];
+  return t.chartable && S.view[tabKey] === 'chart' ? 'chart' : t.kind;
+}
+
+function devicesFor(tabKey) {
+  const t = TABS[tabKey];
+  let list;
+  if (t.kind === 'nk') list = S.tb.filter(tb => tasksFor(tb).length > 0 && (!S.group || norm(tb.nhom_trang_thiet_bi) === norm(S.group)));
+  else {
+    const g = norm(t.nhom);
+    const withData = new Set();
+    Object.values(S.nkYear).forEach(arr => arr.forEach(r => { if (norm(r.nhom_theo_doi) === g && r.ket_qua_1 !== undefined) withData.add(r.id_thiet_bi); }));
+    list = S.tb.filter(tb => norm(tb.nhom_trang_thiet_bi) === g && (isYes(tb.co_theo_doi_nhiet_do) || withData.has(tb.id)));
+  }
+  return list.sort((a, b) => String(a.ten_thiet_bi).localeCompare(String(b.ten_thiet_bi), 'vi') || String(a.id).localeCompare(String(b.id)));
+}
+
+/* =====================================================================
+ *  BIỂU MẪU 1: NHẬT KÝ SỬ DỤNG (A4 NGANG)
+ * ===================================================================== */
+function sheetNK(tb, y, m) {
+  const tasks = tasksFor(tb);
+  const nDays = daysIn(y, m);
+  const formName = (tasks.find(t => t.nhom_bieu_mau) || {}).nhom_bieu_mau || tb.nhom_trang_thiet_bi || '';
+  const codeParts = String((tasks.find(t => t.ma_bieu_mau) || {}).ma_bieu_mau || '').split(',').map(s => s.trim());
+
+  // Dữ liệu từng ngày
+  const doneByDay = {}, userByDay = {}, notes = [];
+  for (let d = 1; d <= nDays; d++) {
+    const rows = rowsOf(tb.id, y, m, d);
+    const codes = new Set();
+    let user = '';
+    rows.forEach(r => {
+      splitCodes(r.noi_dung_hieu_chuan_sua_chua).forEach(c => codes.add(c));
+      if (!user && r.noi_dung_hieu_chuan_sua_chua) user = r.nguoi_su_dung || r.nguoi_ghi || '';
+      const gc = String(r.ghi_chu || '').trim();
+      if (gc && !NOTE_SKIP.test(gc)) notes.push(`- ${pad(d)}/${pad(m)}: ${gc}`);
+    });
+    if (!user && rows.length) user = rows[0].nguoi_su_dung || rows[0].nguoi_ghi || '';
+    doneByDay[d] = codes; userByDay[d] = shortName(user);
+  }
+
+  // Cột
+  let cols = '<colgroup><col style="width:63mm">';
+  for (let d = 1; d <= 31; d++) cols += '<col>';
+  cols += '</colgroup>';
+
+  let head = '<tr><th class="diag"><span class="a">Ngày</span><span class="b">Công việc</span></th>';
+  for (let d = 1; d <= 31; d++) head += `<th class="${d > nDays ? 'off' : ''}">${d}</th>`;
+  head += '</tr>';
+
+  // Thân: nhóm theo "Phân loại nhóm"
+  let body = '', curSec = null;
+  tasks.forEach(t => {
+    const sec = t.phan_loai_nhom || '';
+    if (sec !== curSec) { curSec = sec; if (sec) body += `<tr class="sec"><td colspan="32">${esc(sec)}</td></tr>`; }
+    body += `<tr class="task-row"><td class="task">${esc(t.ten_cong_viec)}</td>`;
+    for (let d = 1; d <= 31; d++) {
+      if (d > nDays) { body += '<td class="off"></td>'; continue; }
+      body += `<td class="tick">${doneByDay[d].has(String(t.stt).trim()) ? '✓' : ''}</td>`;
+    }
+    body += '</tr>';
+  });
+
+  body += `<tr><td class="note" colspan="32"><span class="lbl">Ghi chú:</span>${notes.map(esc).join('<br>')}</td></tr>`;
+  body += '<tr class="user"><td class="task">Người SD</td>';
+  for (let d = 1; d <= 31; d++) body += d > nDays ? '<td class="off"></td>' : `<td>${esc(userByDay[d])}</td>`;
+  body += '</tr>';
+
+  const apprOpts = REVIEWERS.map(r => `<option${r === S.appr ? ' selected' : ''}>${esc(r)}</option>`).join('');
+  body += `<tr class="foot">
+    <td colspan="10">Người phê duyệt: <select class="appr-select">${apprOpts}</select></td>
+    <td colspan="12"><span class="sig-wrap">Ký tên: <span class="sig">${S.sig ? `<img src="${S.sig}" alt="">` : ''}</span></span></td>
+    <td colspan="10">Ngày phê duyệt: <span class="ngay-pd" contenteditable="true" spellcheck="false">${esc(S.ngayPD) || '……/………/………'}</span></td>
+  </tr>`;
+
+  return `<div class="sheet land" data-dev="${esc(tb.id)}">
+    <div class="nk-head">
+      <div>${esc(HOSPITAL)}</div>
+      <div><b>${esc(DEPT)}</b></div>
+      <div class="nk-title">${esc(/^\s*NHẬT KÝ SỬ DỤNG/i.test(formName) ? String(formName).toUpperCase() : 'NHẬT KÝ SỬ DỤNG ' + String(formName).toUpperCase())}<i>Tháng: ${pad(m)}/${y}</i></div>
+    </div>
+    <div class="nk-info">
+      <div><i>Mã số thiết bị:</i><b>${esc(tb.ma_so_thiet_bi || tb.id)}</b></div>
+      <div><i>Model:</i><b>${esc(tb.model || '')}</b></div>
+      <div><i>Người phụ trách:</i><b>${esc(tb.nguoi_quan_ly || '')}</b></div>
+      <div><i>Vị trí:</i><b>${esc(tb.vi_tri_lap_dat || '')}</b></div>
+    </div>
+    <table class="nk">${cols}<thead>${head}</thead><tbody>${body}</tbody></table>
+    <div class="nk-legend">Đánh dấu ✓ vào ô thực hiện</div>
+    <div class="doc-foot">
+      <span contenteditable="true" spellcheck="false">Mã: ${esc(codeParts[0] || '')}</span>
+      <span contenteditable="true" spellcheck="false">Ngày ban hành: ${esc(codeParts[1] || '')}</span>
+      <span contenteditable="true" spellcheck="false">Phiên bản: ${esc(codeParts[2] || '')}</span>
+      <span contenteditable="true" spellcheck="false">Trang: 1/1</span>
+    </div>
+  </div>`;
+}
+
+/* =====================================================================
+ *  BIỂU MẪU 2: THEO DÕI NHIỆT ĐỘ (A4 DỌC)
+ * ===================================================================== */
+function ndColumns(tb) {
+  const cols = [];
+  const lbl = (n, def) => {
+    const name = String(tb['ten_dai_nd_' + n] || '').trim() || def;
+    const dvt = String(tb['dvt_' + n] || '').trim();
+    return name + (dvt ? ` (${dvt})` : '');
+  };
+  cols.push({ f: 'ket_qua_1', label: lbl(1, 'Nhiệt độ'), range: rangeOf(tb, 1), text: stripRange(tb.khoang_gia_tri_1), name: String(tb.ten_dai_nd_1 || 'Nhiệt độ') });
+  if (String(tb.ten_dai_nd_2 || '').trim() || rangeOf(tb, 2))
+    cols.push({ f: 'ket_qua_2', label: lbl(2, 'Dải đo 2'), range: rangeOf(tb, 2), text: stripRange(tb.khoang_gia_tri_2), name: String(tb.ten_dai_nd_2 || 'Dải đo 2') });
+  return cols;
+}
+
+function ndRecord(tb, y, m, d, session) {
+  const rows = rowsOf(tb.id, y, m, d).filter(r => r.ket_qua_1 !== undefined || r.ket_qua_2 !== undefined);
+  if (!rows.length) return null;
+  if (session) return rows.find(r => (r.buoi || 'Sáng') === session) || null;
+  return rows.find(r => (r.buoi || 'Sáng') === 'Sáng') || rows[0];
+}
+
+function fmtVal(v) {
+  const n = num(v);
+  return n === null ? esc(v ?? '') : n.toFixed(1).replace('.', ',');
+}
+
+function sheetND(tabKey, tb, y, start) {
+  const t = TABS[tabKey];
+  const cols = ndColumns(tb);
+  const months = [];
+  for (let i = 0; i < t.n; i++) { let mm = start + i, yy = y; if (mm > 12) { mm -= 12; yy++; } months.push([yy, mm]); }
+  const session = t.session ? S.session : null;
+
+  let h1 = '<tr><th rowspan="2" style="width:9%">Ngày</th>', h2 = '<tr>';
+  months.forEach(([yy, mm]) => {
+    h1 += `<th colspan="${cols.length}">Tháng ${mm}/${yy}</th><th rowspan="2" style="width:${t.n >= 4 ? 7 : 9}%">Người TD</th>`;
+    cols.forEach(c => { h2 += `<th>${esc(c.label)}</th>`; });
+  });
+  h1 += '</tr>'; h2 += '</tr>';
+
+  let body = '';
+  for (let d = 1; d <= 31; d++) {
+    body += `<tr><td>${d}</td>`;
+    months.forEach(([yy, mm]) => {
+      const valid = d <= daysIn(yy, mm);
+      const rec = valid ? ndRecord(tb, yy, mm, d, session) : null;
+      cols.forEach(c => {
+        const raw = rec ? rec[c.f] : '';
+        const n = num(raw);
+        const out = n !== null && c.range && (n < c.range.min || n > c.range.max);
+        body += `<td class="${out ? 'out' : ''}"${valid ? '' : ' style="background:#e3e3e3"'}>${rec && raw !== undefined ? fmtVal(raw) : ''}</td>`;
+      });
+      body += `<td class="who"${valid ? '' : ' style="background:#e3e3e3"'}>${rec ? esc(shortName(rec.nguoi_ghi || rec.nguoi_su_dung)) : ''}</td>`;
+    });
+    body += '</tr>';
+  }
+  const revOpts = '<option></option>' + REVIEWERS.map(r => `<option>${esc(r)}</option>`).join('');
+  body += '<tr><td style="font-weight:bold;font-size:11px">Người xem xét</td>';
+  months.forEach(() => { body += `<td colspan="${cols.length + 1}"><select class="reviewer-select">${revOpts}</select></td>`; });
+  body += '</tr>';
+
+  let info;
+  if (tabKey === 'phong') {
+    info = `<div class="nd-info"><div>Phòng: <b>${esc(tb.ten_thiet_bi)}</b> &nbsp;·&nbsp; Buổi: <b>${esc(session)}</b> &nbsp;·&nbsp; Theo dõi 2 lần/ngày</div>
+      <div style="text-align:right">${cols.map(c => `<em>${esc(c.name)} cho phép:</em> <b>${esc(c.text)}</b>`).join('<br>')}</div></div>`;
+  } else {
+    info = `<div class="nd-info">
+      <div><em>Tên thiết bị:</em> <b>${esc(tb.ten_thiet_bi)}</b><br><em>Mã thiết bị/ Seri:</em> <b>${esc(tb.so_seri || tb.ma_so_thiet_bi || tb.id)}</b><br><em>Người phụ trách thiết bị:</em> <b>${esc(tb.nguoi_quan_ly || '')}</b></div>
+      <div style="text-align:right"><em>Giới hạn cho phép*:</em><br>${cols.map(c => `<em>${esc(c.name)}:</em> <b>${esc(c.text)}</b>`).join('<br>')}</div></div>`;
+  }
+
+  return `<div class="sheet port" data-dev="${esc(tb.id)}">
+    <div><div class="nd-hosp">${esc(HOSPITAL_SHORT)}<br><b>${esc(DEPT_SHORT)}</b></div></div>
+    <div class="nd-title">${esc(t.title)}</div>
+    <div class="nd-year">Năm: ${months[0][0]}${months[months.length - 1][0] !== months[0][0] ? ' - ' + months[months.length - 1][0] : ''}</div>
+    ${info}
+    <table class="nd"><thead>${h1}${h2}</thead><tbody>${body}</tbody></table>
+    <div class="nd-note"><b>Chú thích:</b> * Nằm trong khoảng cho phép ghi sát lề bên trái; nằm ngoài khoảng cho phép ghi sát lề bên phải${tabKey === 'phong' ? '' : '<br>Thời gian ghi: 8h sáng'}</div>
+    <div class="doc-foot" style="margin-left:0;margin-right:0;font-weight:normal;font-size:12px">
+      ${t.code.map(c => `<span contenteditable="true" spellcheck="false">${esc(c)}</span>`).join('')}<span contenteditable="true" spellcheck="false">Trang 1/1</span>
+    </div>
+  </div>`;
+}
+
+/* =====================================================================
+ *  BIỂU MẪU 3: BIỂU ĐỒ (A4 NGANG) – dùng chung cho Phòng và các loại tủ
+ * ===================================================================== */
+const attr = s => esc(s).replace(/'/g, '&#39;');
+function niceStep(span) { const c = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100]; return c.find(x => x >= span / 6) || 200; }
+function fmtTick(v, step) { return (step < 1 ? v.toFixed(1) : String(Math.round(v))).replace('.', ','); }
+
+function sheetChart(tabKey, tb, y, m) {
+  const t = TABS[tabKey];
+  const isPhong = t.nhom === 'Phòng';
+  const nDays = daysIn(y, m);
+  const session = t.session ? S.session : null;
+  const DEF = [{ min: 21, max: 26 }, { min: 40, max: 70 }];
+  const COLORS = [['#d32f2f', '#ef6c00', 'màu đỏ'], ['#1565c0', '#0097a7', 'màu xanh']];
+  const series = ndColumns(tb).map((c, i) => ({ f: c.f, name: c.name, label: c.label, text: c.text,
+    range: c.range || (isPhong ? DEF[i] : null), color: COLORS[i][0], thr: COLORS[i][1], colorName: COLORS[i][2] }));
+
+  const pts = [];
+  for (let d = 1; d <= nDays; d++) {
+    const rec = ndRecord(tb, y, m, d, session);
+    if (rec) pts.push({ d, v: series.map(s => num(rec[s.f])), who: shortName(rec.nguoi_ghi || rec.nguoi_su_dung) });
+  }
+  // Thang đo từng dải
+  series.forEach((s, i) => {
+    let lo = Infinity, hi = -Infinity;
+    if (s.range) { lo = s.range.min; hi = s.range.max; }
+    pts.forEach(p => { const v = p.v[i]; if (v !== null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } });
+    if (!isFinite(lo)) { lo = 0; hi = 10; }
+    if (hi === lo) { hi += 1; lo -= 1; }
+    const st = niceStep(hi - lo);
+    const top = Math.ceil(hi / st - 1e-9) * st + st, bot = Math.floor(lo / st + 1e-9) * st - st;
+    s.step = st; s.ticks = [];
+    for (let v = top; v >= bot - 1e-9; v -= st) s.ticks.push(Math.round(v * 1000) / 1000);
+  });
+
+  // Chiều cao dòng tự co theo số dòng để vừa 1 trang ngang
+  const nRows = series.reduce((a, s) => a + s.ticks.length, 0) + 2 + (series.length - 1) + 1.6;
+  const rh = Math.max(13, Math.min(36, Math.floor(575 / nRows)));
+
+  let head = '<tr><th>NGÀY</th>';
+  for (let i = 1; i <= 31; i++) head += `<th rowspan="2"${i > nDays ? ' class="off"' : ''}>${i}</th>`;
+  head += `</tr><tr><th class="lbl">${esc(series[0].label)}</th></tr>`;
+  let body = '';
+  series.forEach((s, i) => {
+    if (i > 0) {
+      body += `<tr class="divider"><th class="lbl">${esc(s.label)}</th>`;
+      for (let d = 1; d <= 31; d++) body += `<th${d > nDays ? ' class="off"' : ''}>${d}</th>`;
+      body += '</tr>';
+    }
+    s.ticks.forEach(v => {
+      body += `<tr data-s="${i}" data-val="${v}"><th>${fmtTick(v, s.step)}</th>`;
+      for (let d = 1; d <= 31; d++) body += `<td${d > nDays ? ' class="off"' : ''}></td>`;
+      body += '</tr>';
+    });
+  });
+  body += '<tr class="who"><th class="lbl">Người theo dõi</th>';
+  for (let d = 1; d <= 31; d++) { const p = pts.find(x => x.d === d); body += `<td${d > nDays ? ' class="off"' : ''}>${p ? esc(p.who) : ''}</td>`; }
+  body += '</tr>';
+
+  const title = isPhong ? 'BẢNG THEO DÕI NHIỆT ĐỘ - ĐỘ ẨM' : 'BIỂU ĐỒ THEO DÕI NHIỆT ĐỘ ' + String(t.nhom).toUpperCase();
+  const rangesTxt = series.map(s => `${esc(s.name)}: <b>${esc(s.text || (s.range ? s.range.min + ' - ' + s.range.max : ''))}</b>`).join(' &nbsp;&nbsp; ');
+  const devLine = isPhong
+    ? `<div>PHÒNG <span class="ln" style="min-width:110px">${esc(String(tb.ten_thiet_bi || '').replace(/^Phòng\s*/i, ''))}</span> &nbsp; Buổi: <span class="ln">${esc(session)}</span></div>`
+    : `<div>Tên thiết bị: <span class="ln">${esc(tb.ten_thiet_bi)}</span> &nbsp; Mã/Seri: <span class="ln">${esc(tb.so_seri || tb.ma_so_thiet_bi || tb.id)}</span> &nbsp; Người phụ trách: <span class="ln">${esc(tb.nguoi_quan_ly || '')}</span></div>`;
+  const legend = series.map(s => `Đường biểu thị ${esc(s.name).toLowerCase()}: ${s.colorName}`).join('; ');
+  const meta = { s: series.map(s => ({ range: s.range, color: s.color, thr: s.thr })), pts };
+
+  return `<div class="sheet land chart-sheet" data-dev="${attr(tb.id)}" data-meta='${attr(JSON.stringify(meta))}'>
+    <div class="ch-top">
+      <div class="nd-hosp">${esc(HOSPITAL_SHORT)}<br><b>${esc(DEPT_SHORT)}</b></div>
+      <div class="nd-title">${esc(title)}</div>
+    </div>
+    <div class="ch-head">${devLine}<div>THÁNG: <span class="ln">${m}/${y}</span></div></div>
+    <div class="ch-head" style="margin-top:0;font-weight:normal">
+      <div>Mã thiết bị đo: <span contenteditable="true" spellcheck="false">VSV.TB.NK.</span></div>
+      <div>Giới hạn cho phép – ${rangesTxt}</div>
+    </div>
+    <div class="chart-wrap" style="--rh:${rh}px"><table class="chart"><thead>${head}</thead><tbody>${body}</tbody></table><svg></svg></div>
+    <div class="nd-note"><b><i>Ghi chú:</i></b> <i>${legend}. Đường nét đứt: giới hạn cho phép.${isPhong ? '' : ' Thời gian ghi: 8h sáng.'}</i></div>
+    <div class="nd-note" style="display:flex;justify-content:space-between;margin-top:8px;font-size:13.5px">
+      <span>Xem xét, phê duyệt: <span contenteditable="true" spellcheck="false" style="display:inline-block;min-width:300px;border-bottom:1px solid #000">&nbsp;</span></span>
+      <span>Thời gian: <span contenteditable="true" spellcheck="false" style="display:inline-block;min-width:140px;border-bottom:1px solid #000">&nbsp;</span></span>
+    </div>
+    <div class="doc-foot" style="margin-left:0;margin-right:0;font-weight:normal;font-size:12px">
+      ${t.code.map(c => `<span contenteditable="true" spellcheck="false">${esc(c)}</span>`).join('')}<span contenteditable="true" spellcheck="false">Trang 1/1</span>
+    </div>
+  </div>`;
+}
+
+function drawChart(sheet) {
+  const wrap = sheet.querySelector('.chart-wrap'); if (!wrap) return;
+  const svg = wrap.querySelector('svg');
+  const meta = JSON.parse(sheet.dataset.meta || '{"s":[],"pts":[]}');
+  const W = wrap.offsetWidth, H = wrap.offsetHeight;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('preserveAspectRatio', 'none');
+  const base = wrap.getBoundingClientRect();
+  const scale = W / base.width || 1;
+  const cy = el => { const r = el.getBoundingClientRect(); return (r.top - base.top + r.height / 2) * scale; };
+  const getY = (rows, v) => {
+    const vals = rows.map(r => +r.dataset.val);
+    v = Math.max(Math.min(v, vals[0]), vals[vals.length - 1]);
+    for (let i = 0; i < rows.length - 1; i++) {
+      if (v <= vals[i] && v >= vals[i + 1]) {
+        const y1 = cy(rows[i]), y2 = cy(rows[i + 1]);
+        return vals[i] === vals[i + 1] ? y1 : y1 + (vals[i] - v) / (vals[i] - vals[i + 1]) * (y2 - y1);
+      }
+    }
+    return cy(rows[0]);
+  };
+  const first = wrap.querySelector('tr[data-s="0"]'); if (!first) return;
+  const cells = first.querySelectorAll('td');
+  const cx = d => { const r = cells[d - 1].getBoundingClientRect(); return (r.left - base.left + r.width / 2) * scale; };
+  const x0 = (cells[0].getBoundingClientRect().left - base.left) * scale;
+  let out = '';
+  meta.s.forEach((s, i) => {
+    const rows = [...wrap.querySelectorAll(`tr[data-s="${i}"]`)];
+    if (!rows.length) return;
+    if (s.range) [s.range.min, s.range.max].forEach(v => {
+      const y = getY(rows, v);
+      out += `<line x1="${x0}" x2="${W}" y1="${y}" y2="${y}" stroke="${s.thr}" stroke-width="1.4" stroke-dasharray="6,4" opacity=".8"/>`;
+    });
+    const p = meta.pts.filter(q => q.v[i] !== null && q.v[i] !== undefined).map(q => [cx(q.d), getY(rows, q.v[i]), q]);
+    if (!p.length) return;
+    out += `<path d="M${p.map(q => q[0] + ' ' + q[1]).join(' L')}" stroke="${s.color}" stroke-width="1.8" fill="none"/>`;
+    p.forEach(q => { out += `<circle cx="${q[0]}" cy="${q[1]}" r="2.8" fill="${s.color}"><title>Ngày ${q[2].d}: ${String(q[2].v[i]).replace('.', ',')}</title></circle>`; });
+  });
+  svg.innerHTML = out;
+}
+
+/* =====================================================================
+ *  GIAO DIỆN
+ * ===================================================================== */
+function buildTabs() {
+  $('tabs').innerHTML = Object.entries(TABS).map(([k, t]) => `<button class="tab${k === S.tab ? ' on' : ''}" data-k="${k}">${t.label}</button>`).join('');
+  $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { S.tab = b.dataset.k; buildTabs(); ensureAndRender(); });
+}
+
+function refreshControls() {
+  const t = TABS[S.tab], kind = kindOf(S.tab);
+  // Khổ giấy: bảng nhiệt độ = dọc; nhật ký & biểu đồ = ngang
+  $('pageStyle').textContent = `@page { size: A4 ${kind === 'nd' ? 'portrait' : 'landscape'}; margin: 0; }`;
+
+  // Năm
+  const ys = []; for (let y = 2024; y <= now.getFullYear() + 1; y++) ys.push(y);
+  $('selYear').innerHTML = ys.map(y => `<option${y === S.year ? ' selected' : ''}>${y}</option>`).join('');
+
+  // Tháng
+  let months;
+  if (kind === 'nd') {
+    months = t.starts;
+    if (!S.startMonth[S.tab]) S.startMonth[S.tab] = [...t.starts].reverse().find(x => x <= S.month) || t.starts[0];
+    $('selMonth').innerHTML = months.map(x => {
+      const end = x + t.n - 1;
+      return `<option value="${x}"${x === S.startMonth[S.tab] ? ' selected' : ''}>Tháng ${x} → ${end > 12 ? end - 12 : end}</option>`;
+    }).join('');
+    $('gMonth').firstChild.textContent = 'Từ tháng';
+  } else {
+    $('selMonth').innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}"${i + 1 === S.month ? ' selected' : ''}>Tháng ${i + 1}</option>`).join('');
+    $('gMonth').firstChild.textContent = 'Tháng';
+  }
+
+  // Thiết bị
+  const devs = devicesFor(S.tab);
+  if (!devs.find(d => d.id === S.dev[S.tab])) S.dev[S.tab] = devs[0] ? devs[0].id : '';
+  $('selDev').innerHTML = devs.length
+    ? devs.map(d => `<option value="${esc(d.id)}"${d.id === S.dev[S.tab] ? ' selected' : ''}>${esc(d.ten_thiet_bi)} — ${esc(d.id)}${d.vi_tri_lap_dat ? ' (' + esc(d.vi_tri_lap_dat) + ')' : ''}</option>`).join('')
+    : '<option value="">(Chưa có thiết bị)</option>';
+
+  $('gSession').classList.toggle('hide', !t.session);
+  $('gView').classList.toggle('hide', !t.chartable);
+  $('segView').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === (S.view[S.tab] || 'table')));
+  // Lọc nhóm thiết bị (tab Nhật ký)
+  $('gGroup').classList.toggle('hide', t.kind !== 'nk');
+  if (t.kind === 'nk') {
+    const groups = [...new Set(S.tb.filter(tb => tasksFor(tb).length).map(tb => String(tb.nhom_trang_thiet_bi || '').trim()).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, 'vi'));
+    if (S.group && !groups.includes(S.group)) S.group = '';
+    $('selGroup').innerHTML = '<option value="">— Tất cả —</option>' + groups.map(g => `<option${g === S.group ? ' selected' : ''}>${esc(g)}</option>`).join('');
+  }
+  $('gAppr').classList.toggle('hide', t.kind !== 'nk');
+  $('gSig').classList.toggle('hide', t.kind !== 'nk');
+  $('selAppr').innerHTML = REVIEWERS.map(r => `<option${r === S.appr ? ' selected' : ''}>${esc(r)}</option>`).join('');
+  $('segSession').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.s === S.session));
+}
+
+function sheetFor(tb) {
+  const kind = kindOf(S.tab);
+  if (kind === 'nk') return sheetNK(tb, S.year, S.month);
+  if (kind === 'chart') return sheetChart(S.tab, tb, S.year, S.month);
+  return sheetND(S.tab, tb, S.year, S.startMonth[S.tab]);
+}
+
+function afterRender() {
+  document.querySelectorAll('#paper .sheet').forEach(sh => {
+    // Tự thu nhỏ nếu nội dung dài hơn 1 trang
+    if (sh.scrollHeight > sh.clientHeight + 1) sh.classList.add('compact');
+    if (sh.classList.contains('chart-sheet')) drawChart(sh);
+  });
+  // Đồng bộ người phê duyệt / ngày phê duyệt giữa các trang
+  document.querySelectorAll('#paper .appr-select').forEach(s => s.onchange = () => { S.appr = s.value; $('selAppr').value = s.value; try { localStorage.setItem('nksd-appr', S.appr); } catch (e) {} });
+  document.querySelectorAll('#paper .ngay-pd').forEach(el => {
+    el.onfocus = () => { if (!S.ngayPD) el.textContent = ''; };
+    el.onblur = () => { S.ngayPD = el.textContent.trim(); if (!S.ngayPD) el.textContent = '……/………/………'; };
+  });
+}
+
+function render(list) {
+  const paper = $('paper');
+  if (!S.loadedOnce) return;
+  const devs = list || devicesFor(S.tab).filter(d => d.id === S.dev[S.tab]);
+  if (!devs.length) {
+    paper.innerHTML = TABS[S.tab].kind === 'nk' ? diagNK() : '<div class="msg">Không có thiết bị nào cho mục này.</div>';
+    return;
+  }
+  paper.innerHTML = devs.map(sheetFor).join('');
+  afterRender();
+}
+
+async function ensureAndRender() {
+  try {
+    const t = TABS[S.tab], kind = kindOf(S.tab);
+    if (kind === 'nd' && !S.startMonth[S.tab]) S.startMonth[S.tab] = [...t.starts].reverse().find(x => x <= S.month) || t.starts[0];
+    await loadYear(S.year);
+    if (kind === 'nd') { const end = S.startMonth[S.tab] + t.n - 1; if (end > 12) await loadYear(S.year + 1); }
+    refreshControls();
+    render();
+  } catch (e) {
+    setStatus('✗ ' + e.message, true);
+    $('paper').innerHTML = `<div class="msg"><b>Không tải được dữ liệu.</b><br>${esc(e.message)}<br><br>
+      Kiểm tra: đã dán đúng link Web App vào <code>WEB_APP_URL</code>, Web App được triển khai với quyền truy cập
+      <b>Anyone</b>, và các sheet DANH_MUC_TB, NHAT_KY_SU_DUNG_CT, BIEU_MAU_NKSD đúng tên.</div>`;
+  }
+}
+
+/* ===== Sự kiện ===== */
+$('selDev').onchange = e => { S.dev[S.tab] = e.target.value; render(); };
+$('selGroup').onchange = e => { S.group = e.target.value; refreshControls(); render(); };
+$('segView').querySelectorAll('button').forEach(b => b.onclick = () => { S.view[S.tab] = b.dataset.v; ensureAndRender(); });
+$('selMonth').onchange = e => {
+  const v = +e.target.value;
+  if (kindOf(S.tab) === 'nd') S.startMonth[S.tab] = v; else S.month = v;
+  ensureAndRender();
+};
+$('selYear').onchange = e => { S.year = +e.target.value; ensureAndRender(); };
+$('segSession').querySelectorAll('button').forEach(b => b.onclick = () => { S.session = b.dataset.s; refreshControls(); render(); });
+$('selAppr').onchange = e => { S.appr = e.target.value; try { localStorage.setItem('nksd-appr', S.appr); } catch (x) {} render(); };
+$('btnSig').onclick = () => $('fileSig').click();
+$('fileSig').onchange = () => {
+  const f = $('fileSig').files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { S.sig = r.result; try { localStorage.setItem('nksd-sig', S.sig); } catch (e) {} $('fileSig').value = ''; render(); };
+  r.readAsDataURL(f);
+};
+$('btnSigDel').onclick = () => { S.sig = ''; try { localStorage.removeItem('nksd-sig'); } catch (e) {} render(); };
+$('btnPrint').onclick = () => window.print();
+$('btnPrintAll').onclick = () => {
+  const devs = devicesFor(S.tab);
+  if (!devs.length) return alert('Chưa có thiết bị để in.');
+  render(devs);
+  setTimeout(() => { window.print(); setTimeout(() => render(), 300); }, 300);
+};
+$('btnReload').onclick = () => { S.nkYear = {}; S.idx = {}; S.loadedOnce = false; ensureAndRender(); };
+window.addEventListener('beforeprint', () => document.querySelectorAll('#paper .chart-sheet').forEach(drawChart));
+window.addEventListener('resize', () => document.querySelectorAll('#paper .chart-sheet').forEach(drawChart));
+
+/* ===== Khởi động ===== */
+buildTabs();
+$('paper').innerHTML = '<div class="msg">⏳ Đang tải dữ liệu...</div>';
+ensureAndRender();
+</script>
+</body>
+</html>
