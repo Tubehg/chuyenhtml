@@ -199,6 +199,7 @@ table.sp td.nm{white-space:nowrap}
   table.rp thead{display:table-header-group}
   table.rp tr{page-break-inside:avoid}
   .rp-foot{page-break-inside:avoid}
+  body.norep table.sp thead, body.norep table.rp thead{display:table-row-group}
 }
 </style>
 </head>
@@ -241,7 +242,8 @@ table.sp td.nm{white-space:nowrap}
       <button class="btn" id="bExport2">Xuất Excel</button>
       <label><input type="checkbox" id="optUsed"> Ghi chú chỉ liệt kê mức có dùng trong tháng</label>
       <label>Ngày ký <input type="date" id="optSign"></label>
-      <span class="muted" style="font-size:12.5px">Khổ A4 dọc, tiêu đề cột tự lặp lại ở mỗi trang.</span>
+      <label class="optRepL" title="Bỏ tích nếu không muốn dòng tiêu đề cột in lại ở đầu mỗi trang (áp dụng cả khi in và file Excel xuất ra)"><input type="checkbox" class="optRep"> Lặp tiêu đề cột ở mỗi trang</label>
+      <span class="muted" style="font-size:12.5px">Khổ A4 dọc.</span>
     </div>
     <div class="paper" id="paper"></div>
   </section>
@@ -257,6 +259,7 @@ table.sp td.nm{white-space:nowrap}
         <select id="optOrient" style="border:1px solid var(--line2);border-radius:6px;padding:4px 6px">
           <option value="auto">Tự động (vừa nội dung)</option><option value="portrait">Dọc</option><option value="landscape">Ngang</option>
         </select></label>
+      <label class="optRepL" title="Bỏ tích nếu không muốn dòng tiêu đề cột in lại ở đầu mỗi trang (áp dụng cả khi in và file Excel xuất ra)"><input type="checkbox" class="optRep"> Lặp tiêu đề cột ở mỗi trang</label>
       <span class="muted" style="font-size:12.5px" id="orientNote"></span>
     </div>
     <div id="sumBox"></div>
@@ -386,6 +389,10 @@ function setMuc(L, ym, patch){
   if (!Object.keys(o).length) delete S.muc[ym];
 }
 function mucDesc(L){ const p=S.items.filter(it=>qty(L,it)).map(it=>`${qty(L,it)} ${it.ten}`); return `${fmt(L.dm)}đ = ${p.join(' + ')||'(không có hiện vật)'}`; }
+function repHead(){ return S.settings.lapTieuDe !== false; }        // lặp tiêu đề cột ở mỗi trang khi in / trong Excel
+function syncRep(){ const on=repHead(); document.body.classList.toggle('norep', !on); document.querySelectorAll('.optRep').forEach(c=>c.checked=on); }
+document.addEventListener('change', e=>{ if (e.target.classList && e.target.classList.contains('optRep')){ S.settings.lapTieuDe=e.target.checked; save(); syncRep();
+  toast(e.target.checked?'Bảng in và file Excel sẽ lặp tiêu đề cột ở đầu mỗi trang':'Đã tắt lặp tiêu đề cột: tiêu đề chỉ in ở trang đầu'); } });
 function ymLabel(ym){ const {m,y}=ymParts(ym); return `${m}/${y}`; }
 function giaMD(){ return Object.fromEntries(S.items.map(it=>[it.id,it.gia])); }
 function giaNew(ym){ return {...giaMD(), ...((S.giaChung||{})[ym]||{})}; }   // giá cho tháng chưa có dữ liệu
@@ -676,7 +683,7 @@ function preparePrint(which){
   else if (which==='sum'){ renderSum(); const o=sumOrient(buildSummary(ui.ym)); css=`@page{size:A4 ${o};margin:${o==='landscape'?'10mm 10mm 8mm 10mm':'12mm 10mm 8mm 12mm'}}`; }
   else { renderReport(); css='@page{size:A4 portrait;margin:13.7mm 8.4mm 6mm 11.9mm}'; }
   let el=document.getElementById('pageCss'); if (!el){ el=document.createElement('style'); el.id='pageCss'; document.head.appendChild(el); }
-  el.textContent='@media print{'+css+'}';
+  el.textContent='@media print{'+css+'}'; syncRep();
   document.querySelectorAll('section.tab').forEach(s=>s.classList.toggle('printing', s.id==='tab-'+which));
 }
 
@@ -1481,11 +1488,11 @@ function renderTV(){
     <button data-sub="kho" class="${TV.sub==='kho'?'on':''}">3. Nhập – xuất – tồn kho</button>
   </div>
   <div class="reporttools"><button class="btn primary" id="tvPrint">In bảng này</button><button class="btn" id="tvExport">Xuất Excel toàn viện (3 sheet)</button>
-    <span class="muted" style="font-size:12.5px">${TV.sub==='chia'?'Khổ A4 ngang':'Khổ A4 dọc'}, tiêu đề cột tự lặp lại ở mỗi trang.</span></div>`;
+    <label class="optRepL" title="Bỏ tích nếu không muốn dòng tiêu đề cột in lại ở đầu mỗi trang (áp dụng cả khi in và file Excel xuất ra)"><input type="checkbox" class="optRep"> Lặp tiêu đề cột ở mỗi trang</label><span class="muted" style="font-size:12.5px">${TV.sub==='chia'?'Khổ A4 ngang':'Khổ A4 dọc'}.</span></div>`;
   if (TV.sub==='kho') h+=khoForm(ym);
   h+=`</div>`;
   h+= TV.sub==='tien' ? paperTien(Z, I) : TV.sub==='chia' ? paperChia(Z, I) : paperKho(buildKho(ym), I);
-  const W=document.getElementById('tvWrap'); W.innerHTML=h; bindTV(W);
+  const W=document.getElementById('tvWrap'); W.innerHTML=h; bindTV(W); syncRep();
 }
 function khoForm(ym){
   const K=khoM(ym), B=buildKho(ym), its=khoItems(ym), {m,y}=ymParts(ym);
@@ -1621,7 +1628,7 @@ function paperKho(B, I){
 
 /* ---------- Xuất Excel toàn viện ---------- */
 function packXlsx(sheets, titles){
-  const dn=(titles||[]).filter(t=>t.ref).map(t=>`<definedName name="_xlnm.Print_Titles" localSheetId="${t.i}">'${xesc(sheets[t.i].name)}'!${t.ref}</definedName>`).join('');
+  const dn=(repHead()?titles||[]:[]).filter(t=>t.ref).map(t=>`<definedName name="_xlnm.Print_Titles" localSheetId="${t.i}">'${xesc(sheets[t.i].name)}'!${t.ref}</definedName>`).join('');
   const files=[
     {name:'[Content_Types].xml', data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`},
@@ -1839,6 +1846,7 @@ document.getElementById('bPrintSum').onclick=()=>{ preparePrint('sum'); window.p
 document.getElementById('bExport3').onclick=exportXlsx;
 document.getElementById('optOrient').onchange=renderSum;
 document.getElementById('optUsed').onchange=renderReport;
+syncRep();
 document.getElementById('optSign').onchange=renderReport;
 document.getElementById('bImport').onclick=()=>document.getElementById('fXlsx').click();
 document.getElementById('fXlsx').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if (f) importXlsx(f); };
