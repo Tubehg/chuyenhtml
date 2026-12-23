@@ -217,7 +217,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px}
 const LIS_API = "http://172.173.254.21:8000/api/";
 // URL Web App mặc định. Nhập URL khác trong ⚙ Cài đặt thì máy đó dùng URL đã nhập; xóa trống ô → quay về mặc định
 const DEFAULT_GS_URL = "https://script.google.com/macros/s/AKfycbz8_UlhMjAmrcRshasQaIwbCZn89U67tptd5UmU-YcD_N5kQzXQHxdXon_p0yRsMMe9KQ/exec";
-const LS = { url: "lm_gs_url", user: "lm_user", manual: "lm_user_manual", filter: "lm_box_filter" };
+const LS = { url: "lm_gs_url", key: "lm_key", user: "lm_user", manual: "lm_user_manual", filter: "lm_box_filter" };
 const ST = { LUU: "Đang lưu", LAY: "Đang lấy ra", HUY: "Đã hủy", XOA: "Đã xóa" };
 const ST_CLASS = { [ST.LUU]: "luu", [ST.LAY]: "lay", [ST.HUY]: "huy", [ST.XOA]: "xoa" };
 const LY_DO = ["Xuất QC", "Làm lại xét nghiệm", "Gửi đi nơi khác", "Nghiên cứu / đối chiếu", "Khác"];
@@ -304,9 +304,34 @@ function downloadCSV(name, head, rows) {
 // =====================================================================
 async function gsRaw(action, payload = {}) {
   if (!S.gsUrl) throw new Error("Chưa cài URL Web App (⚙ Cài đặt)");
-  const res = await fetch(S.gsUrl, { method: "POST", body: JSON.stringify(Object.assign({ action }, payload)) });
+  const key = localStorage.getItem(LS.key) || "";
+  const res = await fetch(S.gsUrl, { method: "POST", body: JSON.stringify(Object.assign({ action }, payload, { key })) });
   if (!res.ok) throw new Error("Máy chủ Sheet lỗi HTTP " + res.status);
-  return res.json();
+  const j = await res.json();
+  if (!j.auth) return j;
+  // máy chủ từ chối TRƯỚC khi làm gì → hỏi mã rồi gửi lại lệnh là an toàn
+  if ((localStorage.getItem(LS.key) || "") === key && !(await askKey(!!key))) throw new Error("Chưa có mã truy cập đúng – bấm nút tải dữ liệu để nhập");
+  return gsRaw(action, payload);
+}
+// Hỏi mã truy cập (nhiều lệnh cùng bị từ chối thì chỉ hiện 1 hộp thoại). Trả về true nếu đã nhập.
+let keyAsk = null, keyCancelAt = 0;
+function askKey(wrong) {
+  if (keyAsk) return keyAsk;
+  if (Date.now() - keyCancelAt < 300000) return Promise.resolve(false); // vừa bấm Hủy → không hỏi dồn mỗi lần tự đồng bộ
+  return keyAsk = (async () => {
+    const v = await modal({
+      title: "🔒 Mã truy cập",
+      body: `${wrong ? `<div style="color:#b91c1c;margin-bottom:8px">Mã không đúng hoặc đã được đổi.</div>` : ""}
+        <div class="col"><label>Nhập mã truy cập (mỗi máy chỉ cần nhập 1 lần)</label><input id="mKey" type="password" autocomplete="off" style="font-size:18px"></div>`,
+      buttons: [{ text: "Hủy bỏ", value: null }, { text: "Tiếp tục", cls: "pri", value: (ov) => ov.querySelector("#mKey").value.trim() }],
+      onOpen: (ov) => { const i = ov.querySelector("#mKey"); i.focus(); i.addEventListener("keydown", e => { if (e.key === "Enter") ov.querySelector(".mf .pri").click(); }); }
+    });
+    keyAsk = null;
+    if (v) { localStorage.setItem(LS.key, v); return true; }
+    // không có mã đúng → không giữ dữ liệu bệnh nhân trên máy này nữa
+    keyCancelAt = Date.now(); localStorage.removeItem(LS.key); DATA.cursor = null; await Cache.clear();
+    return false;
+  })();
 }
 async function gs(action, payload) {
   const j = await gsRaw(action, payload);
@@ -367,7 +392,7 @@ async function showLisDiag() {
   const ok = (b) => b ? "✅" : "❌";
   const steps = [
     [S.bridge.ready, "Extension “LIS Bridge” đã chạy trên trang này" + (S.bridge.version ? ` (v${esc(S.bridge.version)})` : ""),
-      "Cài extension trong thư mục LIS BRIDGE → bật “Cho phép truy cập vào URL tệp” → F5 trang này. Tên file HTML phải chứa “LuuMau”."],
+      "Cài / tải lại (⟳) extension trong thư mục LIS BRIDGE (bản 1.2 trở lên) → F5 trang này. Mở file trên máy: bật thêm “Cho phép truy cập vào URL tệp”, tên file phải chứa “LuuMau”. Mở qua web: chỉ chạy ở địa chỉ đã khai báo trong manifest.json."],
     [S.bridge.ready && (i.hasToken || i.lisTabs > 0),`Tìm thấy tab LIS đang mở${i.lisTabs ? ` (${i.lisTabs} tab)` : ""}`,
       "Mở LIS (http://172.173.254.21:8000) ở một tab khác trong CÙNG cửa sổ Chrome / cùng hồ sơ Chrome."],
     [S.bridge.ready && (i.hasToken || i.jwtFound > 0), "Tab LIS có token đăng nhập", "Đăng nhập LIS ở tab đó."],
@@ -663,6 +688,7 @@ async function showData() {
     await loadBox(S.box);
 }
 async function manualSync() {
+  keyCancelAt = 0;
   const r = await reloadAll();
   if (!r) return;
   toast(r.full ? `✅ Đã tải toàn bộ ${DATA.list.length} ống` : r.changed ? `✅ Đã cập nhật ${r.changed} ống có thay đổi` : r.settings ? "✅ Đã cập nhật cài đặt" : "✅ Không có gì mới");
@@ -1366,12 +1392,17 @@ async function openSettings(firstRun) {
     <button class="sm" id="sAddA" style="margin-top:4px">+ Thêm viết tắt</button>
     <h3>Khác</h3>
     <div class="row"><label>Cảnh báo sắp hết hạn trước</label><input id="sWarn" type="number" min="0" value="${s.params.sapHetHan}" style="width:70px"><span class="small">ngày</span></div>
-    <div class="row" style="margin-top:8px"><button class="sm" id="sWipe">🗑 Xóa bộ nhớ máy &amp; tải lại toàn bộ</button><span class="small muted">Dữ liệu trên Google Sheet không bị ảnh hưởng.</span></div>`}`;
+    <div class="row" style="margin-top:8px"><button class="sm" id="sWipe">🗑 Xóa bộ nhớ máy &amp; tải lại toàn bộ</button><span class="small muted">Dữ liệu trên Google Sheet không bị ảnh hưởng.</span></div>
+    <div class="row" style="margin-top:8px"><button class="sm" id="sLogout">🔒 Thoát máy này</button><span class="small muted">Xóa mã truy cập và toàn bộ dữ liệu bệnh nhân đã lưu trên máy này.</span></div>`}`;
   const res = await modal({
     title: firstRun ? "Thiết lập lần đầu" : "⚙ Cài đặt", body, wide: !firstRun,
     buttons: [{ text: "Đóng", value: null }, { text: "Lưu cài đặt", cls: "pri", value: (ov) => ov }],
     onOpen: (ov) => {
       if (firstRun) return;
+      ov.querySelector("#sLogout").onclick = async () => {
+        if (!(await confirmBox("Thoát máy này", "Xóa mã truy cập và dữ liệu đã lưu trên máy này? Lần sau phải nhập lại mã."))) return;
+        localStorage.removeItem(LS.key); await Cache.clear(); location.reload();
+      };
       ov.querySelector("#sWipe").onclick = async (e) => {
         e.target.disabled = true; e.target.textContent = "Đang tải lại…";
         await Cache.clear(); DATA.cursor = null;
