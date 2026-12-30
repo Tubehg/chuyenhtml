@@ -297,6 +297,7 @@ table.sp td.nm{white-space:nowrap}
         <button class="btn" id="bBackup">Sao lưu ra file (.json)</button>
         <button class="btn" id="bRestore">Khôi phục từ file sao lưu</button>
         <button class="btn danger" id="bClearMonth">Xoá dữ liệu tháng đang chọn</button>
+        <button class="btn danger" id="bNewKhoa" title="Xoá tên khoa, người lập, cán bộ và dữ liệu chấm mọi tháng trên máy này. Giữ nguyên đơn giá và bảng mức.">Xoá hết, bắt đầu khoa mới</button>
       </div>
     </div>
   </section>
@@ -314,7 +315,6 @@ const LS_KEY = 'dhhv_v1';
 const ROLE = 'user';                 // 'admin' = bản Quản lý, 'user' = bản Người dùng
 const IS_ADMIN = ROLE === 'admin';
 const SYNC_URL_FIXED = 'https://script.google.com/macros/s/AKfycbyQ6LsXwmca5L8QD4EPdrgP5CSjM0fe_c4wq9Bup-2GkbUhtBqnTY96ZwTVer_o62bG/exec';   // địa chỉ Apps Script dán sẵn (để trống thì nhập trong thẻ Danh mục)
-const SEED = {"ym":"2026-11","staff":["Phạm Thị Luyến","Lý Hoàng Việt","Mai Thị Hồng Sâm","Lê Hữu Tú","Nguyễn Thị Hoài Linh","Đào Phương Nam","Hoàng Ngọc Diệp"],"cells":{"2":{"1":"M2","2":"M2","3":"M2","4":"M2","5":"M2","6":"M2","9":"M2","10":"M2","11":"M2","12":"M2","13":"M2","14":"M2","16":"M2","17":"M2","18":"M2","19":"M2","20":"M2","23":"M2","24":"M2","25":"M2","26":"M2","27":"M2","30":"M2"},"0":{"1":"M2","2":"M2","3":"M2","4":"M2","5":"M2","6":"M2","7":"M2","8":"M2","9":"M2","10":"M2","11":"M2","12":"M2","13":"M2","16":"M2","17":"M2","18":"M2","19":"M2","20":"M2","21":"M2","22":"M2","23":"M2","24":"M2","25":"M2","26":"M2","27":"M2","28":"M2","29":"M2"},"4":{"2":"M2","3":"M2","4":"M2","5":"M2","6":"M2","9":"M2","10":"M2","11":"M2","12":"M2","13":"M2","14":"M2","15":"M2","16":"M2","17":"M2","19":"M2","20":"M2","23":"M2","25":"M2","26":"M2","27":"M2","30":"M2"},"1":{"2":"M2","3":"M2","4":"M2","5":"M2","6":"M2","7":"M2","8":"M2","9":"M2","10":"M2","11":"M2","12":"M2","13":"M2","16":"M2","17":"M2","18":"M2","19":"M2","20":"M2","21":"M2","22":"M2","23":"M2","25":"M2","26":"M2","27":"M2","30":"M2"},"3":{"2":"M2","3":"M2","4":"M2","5":"M2","6":"M2","9":"M2","10":"M2","11":"M2","12":"M2","13":"M2","16":"M2","17":"M2","18":"M2","19":"M2","20":"M2","23":"M2","25":"M2","26":"M2","27":"M2","30":"M2"},"5":{"2":"M2","3":"M2","4":"M2","5":"M2","6":"M2","9":"M2","10":"M2","11":"M2","12":"M2","13":"M2","15":"M2","16":"M2","17":"M2","18":"M2","19":"M2","20":"M2","23":"M2","25":"M2","26":"M2","27":"M2","28":"M2","29":"M2","30":"M2"},"6":{"2":"M2","3":"M2","4":"M2","5":"M2","6":"M2","9":"M2","10":"M2","11":"M2","12":"M2","13":"M2","16":"M2","17":"M2","18":"M2","19":"M2","20":"M2","23":"M2","25":"M2","26":"M2","27":"M2","30":"M2"}}};
 const DEFAULT_LEVELS = [
   {id:'M2',     ten:'Mức 2 - mới',      goi:'Mức 2',      ma:'2',     dm:20000, sl:{to:1, nho:2}, mau:'#cfe0ff'},
   {id:'M2_50',  ten:'50% Mức 2 - mới',  goi:'50% Mức 2',  ma:'2·50',  dm:10000, sl:{to:1}, mau:'#e8f0ff'},
@@ -328,24 +328,14 @@ const DEFAULT_LEVELS = [
 function blankState(){
   return {
     v:2,
-    settings:{benhVien:'Bệnh viện Đa khoa Hà Giang', khoa:'Vi sinh sinh học phân tử', diaDanh:'Hà Giang 2',
-      nguoiLap:'Lý Hoàng Việt', keToan:'Vũ Thị Huệ', thuTruong:'',
+    settings:{benhVien:'Bệnh viện Đa khoa Hà Giang', khoa:'', diaDanh:'Hà Giang 2',
+      nguoiLap:'', keToan:'Vũ Thị Huệ', thuTruong:'',
       ghiChuCuoi:'Tiền lẻ được mua sữa bổ sung hiện vật cho cán bộ để phát bổ sung./.'},
     items:[{id:'to', ten:'hộp sữa 180ml', gia:7664}, {id:'nho', ten:'hộp sữa 110ml', gia:5246}, {id:'banh', ten:'bánh ngọt', gia:3250}],
     levels: DEFAULT_LEVELS.map(x=>({...x})),
     staff: [],
     months: {}
   };
-}
-function seedState(){
-  const s = blankState();
-  if (SEED){
-    s.staff = SEED.staff.map((ten,i)=>({id:'s'+(i+1), ten, active:true}));
-    const cells = {};
-    for (const [idx, days] of Object.entries(SEED.cells)) cells['s'+(+idx+1)] = {...days};
-    s.months[SEED.ym] = {gia:Object.fromEntries(s.items.map(it=>[it.id,it.gia])), cells};
-  }
-  return s;
 }
 /* Chuyển dữ liệu đã lưu từ bản cũ (3 loại hiện vật cố định) sang danh sách hiện vật tự do */
 function migrate(j){
@@ -361,7 +351,7 @@ function migrate(j){
   }
   return j;
 }
-let S = (()=>{ try{ const j = migrate(JSON.parse(localStorage.getItem(LS_KEY))); if (j) return j; }catch(e){} return seedState(); })();
+let S = (()=>{ try{ const j = migrate(JSON.parse(localStorage.getItem(LS_KEY))); if (j) return j; }catch(e){} return blankState(); })();
 
 const now = new Date();
 const ui = {
@@ -503,7 +493,7 @@ function renderGrid(){
     tE+=e; tF+=f; tN+=n;
     h += `<td class="sum">${n||''}</td><td class="sum">${n?fmt(e):''}</td><td class="sum">${n?fmt(f):''}</td></tr>`;
   }
-  if (!staff.length) h += `<tr><td class="name muted" colspan="${nd+4}">Chưa có cán bộ — thêm ở mục “Danh mục &amp; cài đặt”.</td></tr>`;
+  if (!staff.length) h += `<tr><td class="name muted" colspan="${nd+4}">Chưa có cán bộ. Vào thẻ “Danh mục &amp; cài đặt” để điền Tên khoa, Người lập và thêm cán bộ của khoa.</td></tr>`;
   h += '</tbody><tfoot><tr><td class="name">Số người / ngày</td>';
   for (let d=1; d<=nd; d++) h += `<td>${dayCnt[d]||''}</td>`;
   h += `<td class="sum">${tN}</td><td class="sum">${fmt(tE)}</td><td class="sum">${fmt(tF)}</td></tr></tfoot></table>`;
@@ -1823,7 +1813,7 @@ function renderHelp(){
 
 /* ====================== KHUNG CHUNG ====================== */
 function renderHeader(){
-  document.getElementById('brandSub').textContent = `${S.settings.benhVien} — Khoa ${S.settings.khoa}`;
+  document.getElementById('brandSub').textContent = S.settings.benhVien + (S.settings.khoa ? ` — Khoa ${S.settings.khoa}` : ' — Chưa nhập tên khoa');
   const rt=document.getElementById('roleTag'); rt.textContent=IS_ADMIN?'Bản Quản lý':'Bản Người dùng'; rt.className='role '+(IS_ADMIN?'admin':'user');
   document.getElementById('mPick').value = ui.ym;
 }
@@ -1864,6 +1854,13 @@ document.getElementById('fJson').onchange=async e=>{ const f=e.target.files[0]; 
 document.getElementById('bClearMonth').onclick=()=>{ const {y,m}=ymParts(ui.ym);
   if (!confirm(`Xoá toàn bộ dữ liệu nhập của tháng ${m}/${y}? (Có thể hoàn tác bằng Ctrl+Z trong phiên này)`)) return;
   pushUndo(); if (S.months[ui.ym]) S.months[ui.ym].cells={}; save(); renderAll(); };
+document.getElementById('bNewKhoa').onclick=()=>{
+  if (!confirm(`Xoá tên khoa, người lập, ${S.staff.length} cán bộ và dữ liệu chấm của TẤT CẢ các tháng trên máy này?\n\nĐơn giá và bảng mức được giữ nguyên. Một file sao lưu sẽ tự tải về trước khi xoá.`)) return;
+  document.getElementById('bBackup').click();
+  S.staff=[]; S.settings.khoa=''; S.settings.nguoiLap=''; S.settings.thuTruong='';
+  for (const M of Object.values(S.months)) M.cells={};
+  ui.undo=[]; ui.sel=null; ui.ym=`${now.getFullYear()}-${pad(now.getMonth()+1)}`;
+  save(); renderAll(); toast('Đã xoá. Hãy điền Tên khoa, Người lập và thêm cán bộ'); };
 window.addEventListener('beforeprint', ()=>preparePrint(ui.tab==='sum'?'sum':'report'));
 document.getElementById('fKhoa').onchange=e=>{ const f=[...e.target.files]; e.target.value=''; if (f.length) importKhoaFiles(f); };
 document.getElementById('verTxt').textContent=APP_VER;
