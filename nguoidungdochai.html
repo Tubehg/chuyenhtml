@@ -119,6 +119,7 @@ table.rp tr.tot td{font-weight:700}
 .rp-notes{font-size:11pt;line-height:1.35;margin-top:2px}
 .rp-sign{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12pt;margin-top:4px}
 .rp-sign td{text-align:center;vertical-align:top;padding:0}
+.rp-sign .sn{display:inline-block;white-space:nowrap;margin:0 -50%}
 dialog{border:1px solid var(--line2);border-radius:10px;padding:0;max-width:640px;width:92vw;box-shadow:0 12px 32px rgba(16,24,40,.2)}
 dialog .dh{padding:14px 18px;border-bottom:1px solid var(--line);font-weight:650}
 dialog .db{padding:14px 18px;max-height:60vh;overflow:auto;font-size:13.5px}
@@ -608,11 +609,11 @@ function renderReport(){
   <div class="rp-l rp-b rp-i" style="margin-top:4px">Bằng chữ: ${esc(bangChu(R.tot))}</div>
   <div class="rp-notes"><b>Ghi chú:</b><br>${noteLines(R, onlyUsed).map(esc).join('<br>')}</div>
   <div class="rp-gap"></div>
-  <table class="rp-sign"><colgroup><col style="width:17.6%"><col style="width:33.5%"><col style="width:48.9%"></colgroup>
+  <table class="rp-sign"><colgroup><col style="width:30%"><col style="width:28%"><col style="width:42%"></colgroup>
     <tr><td></td><td colspan="2" class="rp-i" style="padding-left:12%;white-space:pre">${esc(signLine(R))}</td></tr>
     <tr><td class="rp-b">Người lập</td><td class="rp-b">Kế toán trưởng</td><td class="rp-b">Thủ trưởng đơn vị</td></tr>
     <tr><td style="height:6.2em"></td><td></td><td></td></tr>
-    <tr style="font-size:11pt"><td class="rp-b">${esc(st.nguoiLap)}</td><td class="rp-b">${esc(st.keToan)}</td><td class="rp-b">${esc(st.thuTruong)}</td></tr>
+    <tr style="font-size:11pt"><td class="rp-b"><span class="sn">${esc(st.nguoiLap)}</span></td><td class="rp-b"><span class="sn">${esc(st.keToan)}</span></td><td class="rp-b"><span class="sn">${esc(st.thuTruong)}</span></td></tr>
   </table></div>`;
   document.getElementById('paper').innerHTML = h;
 }
@@ -671,7 +672,7 @@ function renderSum(){
     <tr><td></td><td colspan="2" class="rp-i" style="white-space:pre;padding-left:20%">${esc(signLine({y:Z.y}))}</td></tr>
     <tr><td class="rp-b">Người lập</td><td class="rp-b">Kế toán trưởng</td><td class="rp-b">Thủ trưởng đơn vị</td></tr>
     <tr><td style="height:5.5em"></td><td></td><td></td></tr>
-    <tr style="font-size:11pt"><td class="rp-b">${esc(st.nguoiLap)}</td><td class="rp-b">${esc(st.keToan)}</td><td class="rp-b">${esc(st.thuTruong)}</td></tr>
+    <tr style="font-size:11pt"><td class="rp-b"><span class="sn">${esc(st.nguoiLap)}</span></td><td class="rp-b"><span class="sn">${esc(st.keToan)}</span></td><td class="rp-b"><span class="sn">${esc(st.thuTruong)}</span></td></tr>
   </table></div></div>`;
   document.getElementById('sumBox').innerHTML=h;
 }
@@ -835,7 +836,7 @@ const XF_DEF = {
   dTT:{f:[10,1],h:'center',v:'center',b:1}, dDate:{f:[11,1],h:'center',v:'center',b:1,n:164},
   dTxt:{f:[11,1],v:'center',b:1}, dNum:{f:[11,1],v:'center',b:1,n:3},
   pTxt:{f:[11],v:'center',b:1}, pNum:{f:[11],v:'center',b:1,n:3},
-  words:{f:[12,1,1]}, noteH:{f:[11,1]}, note:{f:[11]}, sign:{f:[12,0,1],h:'center'}, signT:{f:[12,1],h:'center'}, signN:{f:[11,1],h:'center'},
+  words:{f:[12,1,1]}, noteH:{f:[11,1]}, note:{f:[11]}, sign:{f:[12,0,1],h:'center'}, signT:{f:[12,1],h:'center'}, signN:{f:[11,1],h:'center',s:1},
   gH:{f:[11,1],h:'center',v:'center',w:1,b:1}, gTxt:{f:[11],v:'center',b:1}, gDate:{f:[11],h:'center',v:'center',b:1,n:165}, gNum:{f:[11],v:'center',b:1,n:3}, gC:{f:[11],h:'center',v:'center',b:1},
   gTot:{f:[11,1],v:'center',b:1}, gTotN:{f:[11,1],v:'center',b:1,n:3},
   gTxtW:{f:[11],v:'center',b:1,w:1}, gTotC:{f:[11,1],h:'center',v:'center',b:1,n:3}
@@ -846,7 +847,7 @@ function stylesXml(){
   for (const k of Object.keys(XF_DEF)){
     const d=XF_DEF[k], key=d.f.join(',');
     if (fk[key]===undefined){ fk[key]=fonts.length; fonts.push(`<font>${d.f[1]?'<b/>':''}${d.f[2]?'<i/>':''}<sz val="${d.f[0]}"/><name val="Times New Roman"/><family val="1"/></font>`); }
-    const al = (d.h||d.v||d.w) ? `<alignment${d.h?` horizontal="${d.h}"`:''}${d.v?` vertical="${d.v}"`:''}${d.w?' wrapText="1"':''}/>` : '';
+    const al = (d.h||d.v||d.w||d.s) ? `<alignment${d.h?` horizontal="${d.h}"`:''}${d.v?` vertical="${d.v}"`:''}${d.w?' wrapText="1"':''}${d.s?' shrinkToFit="1"':''}/>` : '';
     xfs.push(`<xf numFmtId="${d.n||0}" fontId="${fk[key]}" fillId="0" borderId="${d.b?1:0}" xfId="0" applyFont="1"${d.n?' applyNumberFormat="1"':''}${d.b?' applyBorder="1"':''}${al?' applyAlignment="1">'+al+'</xf>':'/>'}`);
   }
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -915,8 +916,11 @@ function buildXlsx(ym){
   r++; A.set(r,1,'Ghi chú:','noteH');
   for (const t of noteLines(R, document.getElementById('optUsed').checked)){ r++; A.set(r,1,t,'note'); }
   r+=2; A.set(r,4,signLine(R),'sign'); A.merge(`D${r}:H${r}`);
-  r++; A.set(r,1,'Người lập','signT'); A.merge(`A${r}:B${r}`); A.set(r,3,'Kế toán trưởng','signT'); A.merge(`C${r}:D${r}`); A.set(r,5,'Thủ trưởng đơn vị','signT'); A.merge(`E${r}:H${r}`);
-  r+=5; A.set(r,1,st.nguoiLap,'signN'); A.merge(`A${r}:B${r}`); A.set(r,3,st.keToan,'signN'); A.merge(`C${r}:D${r}`); A.set(r,5,st.thuTruong,'signN'); A.merge(`E${r}:H${r}`);
+  /* Tên người lập dài: nới ô ký sang cột C để tên nằm trọn một dòng */
+  const sg = String(st.nguoiLap||'').trim().length>14 ? [[1,'A','C'],[4,'D','E'],[6,'F','H']] : [[1,'A','B'],[3,'C','D'],[5,'E','H']];
+  const sgRow=(vals,sty)=>sg.forEach(([c,x,y],i)=>{ A.set(r,c,vals[i],sty); A.merge(`${x}${r}:${y}${r}`); });
+  r++; sgRow(['Người lập','Kế toán trưởng','Thủ trưởng đơn vị'],'signT');
+  r+=5; sgRow([st.nguoiLap,st.keToan,st.thuTruong],'signN');
 
   /* Sheet 2: DATA — cùng cột như sheet DATA của file mẫu, ngày là ngày thật */
   const D=new SheetW('DATA'); D.widths=[24,12,18,...S.items.map(()=>11),12,14]; D.freeze=3;
@@ -1564,12 +1568,12 @@ function tvSign(I, y, three){
   const line=esc(signLine({y}));
   if (!three) return `<table class="rp-sign"><colgroup><col style="width:55%"><col style="width:45%"></colgroup>
     <tr><td></td><td class="rp-i" style="white-space:pre">${line}</td></tr><tr><td></td><td class="rp-b">Người lập biểu</td></tr>
-    <tr><td style="height:5.5em"></td><td></td></tr><tr style="font-size:11pt"><td></td><td class="rp-b">${esc(I.nguoiLap)}</td></tr></table>`;
+    <tr><td style="height:5.5em"></td><td></td></tr><tr style="font-size:11pt"><td></td><td class="rp-b"><span class="sn">${esc(I.nguoiLap)}</span></td></tr></table>`;
   return `<table class="rp-sign"><colgroup><col style="width:30%"><col style="width:30%"><col style="width:40%"></colgroup>
     <tr><td></td><td colspan="2" class="rp-i" style="white-space:pre;padding-left:20%">${line}</td></tr>
     <tr><td class="rp-b">Người lập biểu</td><td class="rp-b">Kế toán trưởng</td><td class="rp-b">Thủ trưởng đơn vị</td></tr>
     <tr><td style="height:5.5em"></td><td></td><td></td></tr>
-    <tr style="font-size:11pt"><td class="rp-b">${esc(I.nguoiLap)}</td><td class="rp-b">${esc(I.keToan)}</td><td class="rp-b">${esc(I.thuTruong)}</td></tr></table>`;
+    <tr style="font-size:11pt"><td class="rp-b"><span class="sn">${esc(I.nguoiLap)}</span></td><td class="rp-b"><span class="sn">${esc(I.keToan)}</span></td><td class="rp-b"><span class="sn">${esc(I.thuTruong)}</span></td></tr></table>`;
 }
 const emptyTV = n=>`<tr><td colspan="${n}" class="c" style="font-style:italic;padding:14px">Chưa nạp file Excel của khoa nào cho tháng này</td></tr>`;
 function paperTien(Z, I){
